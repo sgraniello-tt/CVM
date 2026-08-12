@@ -57,6 +57,32 @@ namespace cvm {
         push(s, std::forward<T>(func));
       }
 
+      // Like push, but runs the callback immediately in the caller's thread instead of queuing it.
+      template <typename T,
+                typename = std::enable_if<std::is_same<T, cb>::value>>
+      void call(svScope scope, T&& func)
+      {
+        svSetScope(scope);
+        func();
+      }
+
+      template <typename T,
+                typename = std::enable_if<std::is_same<T, cb>::value>>
+      void call(cvm::topology::loc_t loc, T&& func)
+      {
+        svScope s;
+        {
+          std::lock_guard<std::mutex> lock(scope_m_);
+          auto it = sv_scopes_.find(loc);
+          if (it == sv_scopes_.end()) {
+            cvm::log(cvm::ERROR, "Error: callbacks::call: no svScope registered for loc {}\n", loc);
+            return;
+          }
+          s = it->second;
+        }
+        call(s, std::forward<T>(func));
+      }
+
       void flush();
 
       void build();
